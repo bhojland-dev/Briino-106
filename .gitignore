@@ -1,0 +1,9 @@
+build/
+build-*/
+JUCE-local/
+.DS_Store
+*.user
+.vscode/
+.idea/
+tools/ui/build-ui/
+__pycache__/

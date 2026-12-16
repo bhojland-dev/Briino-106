@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Briino-106 @VERSION@</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="allow" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+    <!-- Apple's defaults. With enable_anywhere="false" the Installer could stop at "Select a
+         Destination" with "does not allow its software to be installed here", because its
+         preselected choice (the startup disk) was not allowed. The packages install to fixed
+         system folders (/Library/Audio/Plug-Ins, /Applications) either way. -->
+    <domains enable_anywhere="true" enable_currentUserHome="false" enable_localSystem="true"/>
+    <choices-outline>
+        <line choice="au"/>
+        <line choice="vst3"/>
+        <line choice="app"/>
+    </choices-outline>
+    <choice id="au" title="Audio Unit (GarageBand, Logic, MainStage)" description="Installed in /Library/Audio/Plug-Ins/Components">
+        <pkg-ref id="dk.briino106.synth.au"/>
+    </choice>
+    <choice id="vst3" title="VST3 (Ableton, Bitwig, Cubase, Reaper and others)" description="Installed in /Library/Audio/Plug-Ins/VST3">
+        <pkg-ref id="dk.briino106.synth.vst3"/>
+    </choice>
+    <choice id="app" title="Briino-106 standalone app" description="Installed in /Applications">
+        <pkg-ref id="dk.briino106.synth.app"/>
+    </choice>
+    <pkg-ref id="dk.briino106.synth.au" version="@VERSION@">briino106-au.pkg</pkg-ref>
+    <pkg-ref id="dk.briino106.synth.vst3" version="@VERSION@">briino106-vst3.pkg</pkg-ref>
+    <pkg-ref id="dk.briino106.synth.app" version="@VERSION@">briino106-app.pkg</pkg-ref>
+</installer-gui-script>
