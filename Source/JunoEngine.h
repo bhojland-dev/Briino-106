@@ -39,6 +39,18 @@ namespace briino
             float operator() (float x) { y = x + (y - x) * a; return y; }
         };
 
+        // Output gain: one key at the default VOLUME peaks around -9 dBFS, like a hardware synth
+        // into a line input. Before 0.1.1 it came out about 9.5 dB lower.
+        constexpr float outputGain = 2.4f;
+
+        // Clean up to 0.6, then a smooth knee up to 0.98 (-0.2 dBFS).
+        inline float softLimit (float x)
+        {
+            const float a = std::abs (x);
+            if (a <= 0.6f) return x;
+            return std::copysign (0.6f + 0.38f * std::tanh ((a - 0.6f) / 0.38f), x);
+        }
+
         // Exponential slider laws (time in seconds, frequency in Hz).
         inline float expMap (float v, float lo, float hi) { return lo * std::pow (hi / lo, juce::jlimit (0.0f, 1.0f, v)); }
         // Envelope slider: 1.5 ms at the bottom, `longest` seconds at the top, cubic in between.
@@ -371,12 +383,12 @@ namespace briino
                 }
                 writePos = (writePos + 1) % dlSize;
 
-                // DC blocker and output level.
-                const float g = vol * vol * 1.4f;
+                // DC blocker, output level and the output stage's soft limit.
+                const float g = vol * vol * 1.4f * detail::outputGain;
                 float yl = outL - dcXL + 0.9995f * dcL; dcXL = outL; dcL = yl;
                 float yr = outR - dcXR + 0.9995f * dcR; dcXR = outR; dcR = yr;
-                yl = juce::jlimit (-1.0f, 1.0f, yl * g);
-                yr = juce::jlimit (-1.0f, 1.0f, yr * g);
+                yl = detail::softLimit (yl * g);
+                yr = detail::softLimit (yr * g);
                 if (right != nullptr) { left[i] += yl; right[i] += yr; }
                 else left[i] += 0.5f * (yl + yr);
             }

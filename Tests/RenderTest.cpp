@@ -106,6 +106,58 @@ namespace
         }
     }
 
+    // Loudness used to balance the factory patches: the loudest 100 ms (RMS) while the keys are held.
+    float loudness (const juce::AudioBuffer<float>& b, int len)
+    {
+        const int win = (int) (0.1 * sr);
+        float best = 0.0f;
+        for (int s = 0; s + win <= len; s += win / 2) best = std::max (best, stats (b, s, win).rms);
+        return best;
+    }
+
+    // Output level: one key (a low one for basses) at velocity 100 must come out at a healthy
+    // level when the VOLUME control is at its default, as on hardware played into a mixer, and
+    // a full chord must still stay below full scale (the output stage limits gently).
+    juce::AudioBuffer<float> playNotes (const briino::Patch& p, std::vector<int> notes)
+    {
+        briino::Engine e;
+        e.prepare (sr);
+        e.setPatch (p);
+        juce::MidiBuffer midi;
+        for (int k : notes) midi.addEvent (juce::MidiMessage::noteOn (1, k, (juce::uint8) 100), 0);
+        for (int k : notes) midi.addEvent (juce::MidiMessage::noteOff (1, k), (int) (1.0 * sr));
+        juce::AudioBuffer<float> out (2, (int) (1.2 * sr));
+        out.clear();
+        render (e, out, midi);
+        return out;
+    }
+
+    void testLevels()
+    {
+        std::vector<float> onePeak, oneLoud;
+        float chordPeak = 0.0f;
+        std::vector<float> chordPeaks;
+        for (const auto& p : briino::factoryPatches())
+        {
+            const bool low = isLow (p.name);
+            const auto one = playNotes (p, { low ? 36 : 60 });
+            onePeak.push_back (stats (one, 0, one.getNumSamples()).peak);
+            oneLoud.push_back (loudness (one, (int) (1.0 * sr)));
+            const auto chord = playNotes (p, low ? std::vector<int> { 36, 48 } : std::vector<int> { 48, 55, 60, 64, 67, 72 });
+            chordPeaks.push_back (stats (chord, 0, chord.getNumSamples()).peak);
+            chordPeak = std::max (chordPeak, chordPeaks.back());
+        }
+        auto median = [] (std::vector<float> v) { std::sort (v.begin(), v.end()); return v[v.size() / 2]; };
+        const float mp = median (onePeak), ml = median (oneLoud);
+        std::cout << "Levels: one key median peak " << juce::String (mp, 3) << " ("
+                  << juce::String (juce::Decibels::gainToDecibels (mp), 1) << " dB), median loudness "
+                  << juce::String (ml, 3) << " (" << juce::String (juce::Decibels::gainToDecibels (ml), 1)
+                  << " dB); chord peak median " << juce::String (median (chordPeaks), 3)
+                  << ", loudest " << juce::String (chordPeak, 3) << "\n";
+        check (mp > 0.2f, "one key is loud enough (median peak " + juce::String (mp, 3) + ")");
+        check (chordPeak < 1.0f, "a six-note chord stays below full scale (peak " + juce::String (chordPeak, 3) + ")");
+    }
+
     void testVoices()
     {
         briino::Engine e;
@@ -178,15 +230,6 @@ namespace
     }
 }
 
-// Loudness used to balance the factory patches: the loudest 100 ms (RMS) while the keys are held.
-float loudness (const juce::AudioBuffer<float>& b, int len)
-{
-    const int win = (int) (0.1 * sr);
-    float best = 0.0f;
-    for (int s = 0; s + win <= len; s += win / 2) best = std::max (best, stats (b, s, win).rms);
-    return best;
-}
-
 int main (int argc, char** argv)
 {
     if (argc > 1 && juce::String (argv[1]) == "--levels")
@@ -197,7 +240,7 @@ int main (int argc, char** argv)
         {
             const auto out = play (p, 1.5, 0.1);
             const float l = loudness (out, (int) (1.5 * sr));
-            const float target = 0.10f;
+            const float target = 0.10f * briino::detail::outputGain;   // the balance from before the output gain
             const float level = juce::jlimit (0.15f, 1.0f, p.vcaLevel * std::sqrt (target / std::max (l, 1.0e-5f)));
             std::cout << p.name << "\t" << juce::String (level, 2) << "\t" << juce::String (l, 4) << "\n";
         }
@@ -205,6 +248,7 @@ int main (int argc, char** argv)
     }
     testPatches();
     testVoices();
+    testLevels();
     testFile();
     if (argc > 1) writeDemo (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));
     std::cout << (failures == 0 ? "All tests passed\n" : juce::String (failures) + " failures\n");
