@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Louder: Briino-106 now plays about 7.5 dB louder, so it is easier to hear when you use the Briino-106 app on its own with a MIDI keyboard.
+- A new soft output limiter keeps big chords from clipping. Before, the loudest chords could hit full scale hard.
+- Songs you already made with Briino-106 will also play louder, so you may want to turn its track down a little.
+
 ## 0.1.0
 
 The first version of Briino-106.
